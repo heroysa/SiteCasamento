@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Lista de confirmados · Helloysa & Kauan</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@500&family=Figtree:wght@400;500;600&family=Pinyon+Script&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #fffdef;
+            --ink: #3a1c1f;
+            --muted: #5c4548;
+            --accent: #612c30;
+            --line: #c9b8b9;
+            --error: #a3302b;
+        }
+        * { box-sizing: border-box; margin: 0; }
+        html, body { height: 100%; }
+        body {
+            font-family: "Figtree", system-ui, sans-serif;
+            color: var(--ink);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(24px, 5vh, 56px);
+            padding: clamp(24px, 5vw, 64px) 20px;
+            min-height: 100vh;
+            text-align: center;
+
+            background-color: var(--bg);
+            /* camadas (de cima para baixo): halo atrás dos nomes, véu creme geral, imagem */
+            background-image:
+                    radial-gradient(ellipse 75% 40% at 50% 30%, rgba(255, 253, 239, .9), rgba(255, 253, 239, 0)),
+                    linear-gradient(rgba(255, 253, 239, .55), rgba(255, 253, 239, .55)),
+                    url("img/Convite de casamento mobile.png");
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: cover;
+            background-attachment: fixed;
+        }
+        .hero {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+        .hero h1 {
+            font-family: "Pinyon Script", cursive;
+            font-weight: 400;
+            font-size: clamp(4.5rem, 17vw, 10rem);
+            line-height: 1;
+            color: var(--accent);
+            text-shadow: 0 0 18px rgba(255, 253, 239, .95), 0 0 36px rgba(255, 253, 239, .8);
+        }
+        .hero h1 em { font-weight: 400; display: block; }
+        .hero p { font-size: clamp(1.05rem, 2.4vw, 1.35rem); color: var(--accent); line-height: 1.5; }
+        main {
+            text-align: left;
+            width: 100%;
+            max-width: 640px;
+            padding: clamp(28px, 4vw, 52px);
+            border-radius: 24px;
+            background: rgba(255, 253, 239, .88);
+            backdrop-filter: blur(3px);
+        }
+        .topo {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px 24px;
+            margin-bottom: 20px;
+        }
+        main h2 {
+            font-family: "Bodoni Moda", serif;
+            font-weight: 500;
+            font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+        }
+        .total { color: var(--muted); }
+        .total strong {
+            font-family: "Bodoni Moda", serif;
+            font-weight: 500;
+            font-size: 1.8rem;
+            color: var(--accent);
+            margin-right: 4px;
+        }
+        ul { list-style: none; padding: 0; columns: 2 220px; column-gap: 40px; }
+        li {
+            break-inside: avoid;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--line);
+            font-size: 1.1rem;
+        }
+        #estado { color: var(--muted); padding: 12px 0; line-height: 1.5; }
+        #estado.erro { color: var(--error); }
+        button {
+            font: inherit;
+            font-weight: 600;
+            margin-top: 12px;
+            background: var(--accent);
+            color: #fff;
+            border: 0;
+            padding: 12px 26px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: transform .15s;
+        }
+        button:hover { transform: translateY(-1px); }
+        button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+        [hidden] { display: none !important; }
+        @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+        @media (max-width: 760px) {
+            body {
+                background-attachment: scroll; /* fixed costuma falhar em celulares */
+                background-position: top center;
+            }
+        }
+    </style>
+</head>
+<body>
+<section class="hero">
+    <h1>Helloysa <em>& Kauan</em></h1>
+    <p>Sábado, 9 de Janeiro de 2027, às 13h. Condominio Terrara, São Paulo.</p>
+</section>
+
+<main>
+    <div class="topo">
+        <h2>Quem vem festejar</h2>
+        <p class="total" aria-live="polite"><strong id="contador">–</strong>confirmados</p>
+    </div>
+
+    <div id="estado" role="status">Carregando a lista…</div>
+    <button id="tentar" type="button" hidden>Tentar de novo</button>
+    <ul id="lista"></ul>
+</main>
+
+<script>
+    // Função da Vercel em api/confirmacoes.js (grava e lê no Supabase).
+    // Resposta esperada (GET): ["Ana Souza", "João Lima"] ou [{ "nome": "Ana Souza" }, ...]
+    const API_URL = "/api/confirmacoes";
+
+    const lista = document.getElementById("lista");
+    const estado = document.getElementById("estado");
+    const contador = document.getElementById("contador");
+    const tentar = document.getElementById("tentar");
+
+    async function carregar() {
+        estado.className = "";
+        estado.textContent = "Carregando a lista…";
+        estado.hidden = false;
+        tentar.hidden = true;
+        try {
+            const resposta = await fetch(API_URL);
+            if (!resposta.ok) throw new Error("Status " + resposta.status);
+            const dados = await resposta.json();
+            const nomes = dados
+                .map(item => (typeof item === "string" ? item : item.nome))
+                .filter(Boolean)
+                .sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+            lista.replaceChildren(...nomes.map(n => {
+                const li = document.createElement("li");
+                li.textContent = n; // textContent evita injeção de HTML
+                return li;
+            }));
+            contador.textContent = nomes.length;
+            estado.hidden = nomes.length > 0;
+            if (nomes.length === 0) estado.textContent = "Ninguém confirmou ainda. Os primeiros nomes aparecem aqui.";
+        } catch (e) {
+            contador.textContent = "–";
+            estado.className = "erro";
+            estado.textContent = "Não foi possível carregar a lista agora.";
+            tentar.hidden = false;
+        }
+    }
+
+    tentar.addEventListener("click", carregar);
+    carregar();
+</script>
+</body>
+</html>
