@@ -18,7 +18,7 @@
             --error: #a3302b;
         }
         * { box-sizing: border-box; margin: 0; }
-        html, body { height: 100%; }
+        html { min-height: 100%; }
         body {
             font-family: "Figtree", system-ui, sans-serif;
             color: var(--ink);
@@ -51,7 +51,7 @@
         .hero h1 {
             font-family: "Pinyon Script", cursive;
             font-weight: 400;
-            font-size: clamp(4.5rem, 17vw, 10rem);
+            font-size: clamp(3.2rem, 12vw, 7rem);
             line-height: 1;
             color: var(--accent);
             text-shadow: 0 0 18px rgba(255, 253, 239, .95), 0 0 36px rgba(255, 253, 239, .8);
@@ -109,6 +109,8 @@
             cursor: pointer;
             transition: transform .15s;
         }
+        #baixar { margin-top: 24px; }
+        button:disabled { opacity: .5; cursor: not-allowed; transform: none; }
         button:hover { transform: translateY(-1px); }
         button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
         [hidden] { display: none !important; }
@@ -136,8 +138,10 @@
     <div id="estado" role="status">Carregando a lista…</div>
     <button id="tentar" type="button" hidden>Tentar de novo</button>
     <ul id="lista"></ul>
+    <button id="baixar" type="button" disabled>Baixar PDF</button>
 </main>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
     // Função da Vercel em api/confirmacoes.js (grava e lê no Supabase).
     // Resposta esperada (GET): ["Ana Souza", "João Lima"] ou [{ "nome": "Ana Souza" }, ...]
@@ -147,6 +151,8 @@
     const estado = document.getElementById("estado");
     const contador = document.getElementById("contador");
     const tentar = document.getElementById("tentar");
+    const baixar = document.getElementById("baixar");
+    let listaNomes = [];
 
     async function carregar() {
         estado.className = "";
@@ -168,6 +174,8 @@
                 return li;
             }));
             contador.textContent = nomes.length;
+            listaNomes = nomes;
+            baixar.disabled = nomes.length === 0;
             estado.hidden = nomes.length > 0;
             if (nomes.length === 0) estado.textContent = "Ninguém confirmou ainda. Os primeiros nomes aparecem aqui.";
         } catch (e) {
@@ -178,6 +186,26 @@
         }
     }
 
+    // PDF simples: só o título "Lista de pessoas" e um nome embaixo do outro
+    function baixarPdf() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: "mm", format: "a4" });
+        const margem = 20, passo = 7, limite = 280;
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(18);
+        doc.text("Lista de pessoas", margem, 22);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(12);
+        let y = 50;
+        for (const n of listaNomes) {
+            if (y > limite) { doc.addPage(); y = 20; }
+            doc.text(n, margem, y);
+            y += passo;
+        }
+        doc.save("lista-de-pessoas.pdf");
+    }
+
+    baixar.addEventListener("click", baixarPdf);
     tentar.addEventListener("click", carregar);
     carregar();
 </script>
