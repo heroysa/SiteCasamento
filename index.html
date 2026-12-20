@@ -111,6 +111,41 @@
     button:hover { transform: translateY(-1px); }
     button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
     button:disabled { opacity: .6; cursor: wait; transform: none; }
+    .linha { display: flex; gap: 12px; align-items: flex-end; }
+    .linha input { flex: 1; min-width: 0; }
+    button.secundario {
+      margin-top: 0;
+      background: transparent;
+      color: var(--accent);
+      border: 2px solid var(--accent);
+      padding: 10px 18px;
+      white-space: nowrap;
+    }
+    #pos button.secundario { margin-top: clamp(8px, 2vh, 16px); }
+    #nomes {
+      list-style: none;
+      padding: 0;
+      margin-top: 10px;
+      max-height: clamp(70px, 20vh, 200px); /* a lista rola dentro do cartão */
+      overflow-y: auto;
+    }
+    #nomes li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    #nomes li button {
+      margin: 0;
+      padding: 0 10px;
+      background: transparent;
+      color: var(--accent);
+      border-radius: 6px;
+      font-size: 1.4rem;
+      line-height: 1.2;
+    }
     #msg { margin-top: 20px; min-height: 1.5em; line-height: 1.4; }
     #msg.erro { color: var(--error); }
     #msg.ok { color: var(--ink); font-weight: 500; }
@@ -134,12 +169,20 @@
 
 <main>
   <h2>Você vem com a gente?</h2>
-  <p>Escreva seu nome para confirmar a presença na comemoração do casamento.</p>
+  <p>Adicione o nome de cada pessoa que vai à festa e depois confirme.</p>
 
   <div id="formulario">
-    <label for="nome">Seu nome</label>
-    <input id="nome" type="text" autocomplete="name" placeholder="Nome e Sobrenome" maxlength="80" required>
+    <label for="nome">Nome da pessoa</label>
+    <div class="linha">
+      <input id="nome" type="text" autocomplete="off" placeholder="Nome e Sobrenome" maxlength="80">
+      <button id="adicionar" type="button" class="secundario">+ Adicionar</button>
+    </div>
+    <ul id="nomes" aria-live="polite"></ul>
     <button id="botao" type="button">Confirmar presença</button>
+  </div>
+
+  <div id="pos" hidden>
+    <button id="outros" type="button" class="secundario">Confirmar outras pessoas</button>
   </div>
   <p id="msg" role="status" aria-live="polite"></p>
 </main>
@@ -147,43 +190,115 @@
 <script>
   // Função da Vercel em api/confirmacoes.js (grava e lê no Supabase).
   const API_URL = "/api/confirmacoes";
+  const MAX_NOMES = 10;
 
   const nome = document.getElementById("nome");
+  const adicionar = document.getElementById("adicionar");
   const botao = document.getElementById("botao");
   const msg = document.getElementById("msg");
+  const lista = document.getElementById("nomes");
+  const formulario = document.getElementById("formulario");
+  const pos = document.getElementById("pos");
+  const outros = document.getElementById("outros");
+
+  let pessoas = [];
 
   function mostrar(texto, tipo) {
     msg.textContent = texto;
     msg.className = tipo || "";
   }
 
-  async function confirmar() {
-    const valor = nome.value.trim();
+  function desenhar() {
+    lista.replaceChildren(...pessoas.map((n, i) => {
+      const li = document.createElement("li");
+      const span = document.createElement("span");
+      span.textContent = n; // textContent evita injeção de HTML
+      const remover = document.createElement("button");
+      remover.type = "button";
+      remover.textContent = "×";
+      remover.setAttribute("aria-label", "Remover " + n);
+      remover.addEventListener("click", () => {
+        pessoas.splice(i, 1);
+        desenhar();
+      });
+      li.append(span, remover);
+      return li;
+    }));
+    botao.textContent = pessoas.length > 1
+            ? "Confirmar presença (" + pessoas.length + ")"
+            : "Confirmar presença";
+  }
+
+  function adicionarNome() {
+    const valor = nome.value.trim().replace(/\s+/g, " ");
     if (valor.length < 2) {
-      mostrar("Digite seu nome para confirmar.", "erro");
+      mostrar("Digite o nome da pessoa.", "erro");
+      nome.focus();
+      return false;
+    }
+    if (pessoas.length >= MAX_NOMES) {
+      mostrar("Máximo de " + MAX_NOMES + " nomes por envio.", "erro");
+      return false;
+    }
+    if (pessoas.some(p => p.toLowerCase() === valor.toLowerCase())) {
+      mostrar("Esse nome já está na lista.", "erro");
+      return false;
+    }
+    pessoas.push(valor);
+    nome.value = "";
+    mostrar("");
+    desenhar();
+    nome.focus();
+    return true;
+  }
+
+  async function confirmar() {
+    // Se ainda há um nome digitado e não adicionado, adiciona antes de enviar
+    if (nome.value.trim() && !adicionarNome()) return;
+    if (pessoas.length === 0) {
+      mostrar("Adicione pelo menos um nome.", "erro");
       nome.focus();
       return;
     }
     botao.disabled = true;
+    adicionar.disabled = true;
     mostrar("Enviando…");
     try {
       const resposta = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome: valor })
+        body: JSON.stringify({ nomes: pessoas })
       });
       if (!resposta.ok) throw new Error("Status " + resposta.status);
-      document.getElementById("formulario").hidden = true;
+      formulario.hidden = true;
+      pos.hidden = false;
       msg.className = "ok sucesso";
-      msg.textContent = "Presença confirmada, " + valor.split(" ")[0] + "! Até lá.";
+      msg.textContent = pessoas.length === 1
+              ? "Presença confirmada, " + pessoas[0].split(" ")[0] + "! Até lá."
+              : "Presença de " + pessoas.length + " pessoas confirmada! Até lá.";
     } catch (e) {
       mostrar("Não foi possível confirmar agora. Tente de novo em instantes.", "erro");
+    } finally {
       botao.disabled = false;
+      adicionar.disabled = false;
     }
   }
 
+  function recomecar() {
+    pessoas = [];
+    desenhar();
+    mostrar("");
+    pos.hidden = true;
+    formulario.hidden = false;
+    nome.focus();
+  }
+
+  adicionar.addEventListener("click", adicionarNome);
   botao.addEventListener("click", confirmar);
-  nome.addEventListener("keydown", e => { if (e.key === "Enter") confirmar(); });
+  outros.addEventListener("click", recomecar);
+  nome.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); adicionarNome(); }
+  });
 </script>
 </body>
 </html>
