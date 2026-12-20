@@ -1,10 +1,6 @@
-
 {
   "cleanUrls": true,
-  "rewrites": [
-    {
-      "source": "/",
-      "destination": "/confirmar.html"
-    }
+  "redirects": [
+    { "source": "/confirmar", "destination": "/", "permanent": false }
   ]
 }
