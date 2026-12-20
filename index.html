@@ -35,9 +35,9 @@
       background-color: var(--bg);
       /* camadas (de cima para baixo): halo atrás dos nomes, véu creme geral, imagem */
       background-image:
-        radial-gradient(ellipse 75% 40% at 50% 30%, rgba(255, 253, 239, .9), rgba(255, 253, 239, 0)),
-        linear-gradient(rgba(255, 253, 239, .55), rgba(255, 253, 239, .55)),
-        url("img/Convite de casamento mobile.png");
+              radial-gradient(ellipse 75% 40% at 50% 30%, rgba(255, 253, 239, .9), rgba(255, 253, 239, 0)),
+              linear-gradient(rgba(255, 253, 239, .55), rgba(255, 253, 239, .55)),
+              url("img/Convite de casamento mobile.png");
       background-repeat: no-repeat;
       background-position: center;
       background-size: cover;
@@ -143,8 +143,8 @@
 </main>
 
 <script>
-  // Ajuste para o endereço do seu backend.
-  const API_URL = "https://seu-backend.com/api/confirmacoes";
+  // Função da Vercel em api/confirmacoes.js (grava e lê no Supabase).
+  const API_URL = "/api/confirmacoes";
 
   const nome = document.getElementById("nome");
   const botao = document.getElementById("botao");
